@@ -1,0 +1,63 @@
+graph TB
+    subgraph "Trading Platforms"
+        MT4[(MT4 Database)]
+        MT5[(MT5 API)]
+        CT[(cTrader API)]
+    end
+    
+    subgraph "Plugin Manager Library"
+        PM[Plugin Manager]
+        CONFIG[JSON Configuration]
+    end
+    
+    subgraph "Input Plugins (.so files)"
+        MT4P[MT4 Plugin]
+        MT5P[MT5 Plugin]
+        CTP[cTrader Plugin]
+    end
+    
+    subgraph "Output Handlers (.so files)"
+        QDB[QuestDB Handler]
+        PG[PostgreSQL Handler]
+        MULTI[Multi-Destination Handler]
+    end
+    
+    subgraph "Data Destinations"
+        QUESTDB[(QuestDB)]
+        POSTGRES[(PostgreSQL)]
+        CLICKHOUSE[(ClickHouse)]
+        KAFKA[Kafka]
+    end
+    
+    subgraph "Anti-Abuse System"
+        AAS[Anti-Abuse Application]
+    end
+    
+    CONFIG --> PM
+    PM --> MT4P
+    PM --> MT5P
+    PM --> CTP
+    
+    PM --> QDB
+    PM --> PG
+    PM --> MULTI
+    
+    MT4P --> QDB
+    MT5P --> PG
+    CTP --> MULTI
+    
+    MT4 --> MT4P
+    MT5 --> MT5P
+    CT --> CTP
+    
+    QDB --> QUESTDB
+    PG --> POSTGRES
+    MULTI --> QUESTDB
+    MULTI --> CLICKHOUSE
+    MULTI --> KAFKA
+    
+    PM --> AAS
+    
+    style PM fill:#e1f5fe
+    style CONFIG fill:#f3e5f5
+    style AAS fill:#e8f5e8

@@ -1,0 +1,64 @@
+# Multi-stage build for ETL process
+FROM {{BASE_IMAGE}} as builder
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set work directory
+WORKDIR /build
+
+# Copy source code
+COPY . .
+
+# Build the ETL process
+RUN mkdir -p build && cd build && \
+    cmake {{CMAKE_OPTIONS}} .. && \
+    make -j$(nproc) && \
+    strip {{OUTPUT_NAME}}
+
+# Runtime stage
+FROM {{BASE_IMAGE}} as runtime
+
+# Install runtime dependencies only
+RUN apt-get update && apt-get install -y \
+    libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* && \
+    apt-get clean
+
+# Create non-root user for security
+RUN useradd -r -s /bin/false etl-user
+
+# Copy built binary
+COPY --from=builder /build/build/{{OUTPUT_NAME}} /usr/local/bin/{{OUTPUT_NAME}}
+RUN chmod +x /usr/local/bin/{{OUTPUT_NAME}}
+
+# Create directories for logs and configs
+RUN mkdir -p /app/logs /app/config && \
+    chown -R etl-user:etl-user /app
+
+# Copy configuration if exists
+COPY --chown=etl-user:etl-user config/ /app/config/
+
+# Switch to non-root user
+USER etl-user
+WORKDIR /app
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD pgrep {{OUTPUT_NAME}} > /dev/null || exit 1
+
+# Default environment variables
+ENV LOG_LEVEL=INFO
+ENV CONFIG_PATH=/app/config
+ENV LOG_PATH=/app/logs
+
+# Expose metrics port if needed
+EXPOSE 8080
+
+# Run the ETL process
+CMD ["/usr/local/bin/{{OUTPUT_NAME}}", "--config", "/app/config/etl.conf"]

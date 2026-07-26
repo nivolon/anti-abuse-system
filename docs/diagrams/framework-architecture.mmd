@@ -1,0 +1,31 @@
+graph TB
+    subgraph "Data Source Framework Core"
+        CORE[Framework Core<br/>Plugin Management<br/>Data Processing<br/>Output Routing]
+        PLUGIN_MGR[Plugin Manager]
+        OUTPUT_MGR[Output Manager] 
+        CONFIG_MGR[Configuration Manager]
+    end
+    
+    subgraph "Compile-time Configurations"
+        ANTI_CFG[Anti-Abuse Config<br/>Kafka + QuestDB<br/>Real-time processing]
+        OMS_CFG[OMS Config<br/>In-memory + TCP<br/>Ultra-low latency]
+        PORT_CFG[Portfolio Config<br/>QuestDB + Redis<br/>Aggregation focus]
+    end
+    
+    subgraph "Compiled Services"
+        ANTI_SVC[Anti-Abuse Data Service<br/>Framework + Anti-Abuse Config]
+        OMS_SVC[OMS Data Service<br/>Framework + OMS Config]
+        PORT_SVC[Portfolio Data Service<br/>Framework + Portfolio Config]
+    end
+    
+    CORE --> PLUGIN_MGR
+    CORE --> OUTPUT_MGR
+    CORE --> CONFIG_MGR
+    
+    ANTI_CFG --> ANTI_SVC
+    OMS_CFG --> OMS_SVC
+    PORT_CFG --> PORT_SVC
+    
+    CORE -.-> ANTI_SVC
+    CORE -.-> OMS_SVC
+    CORE -.-> PORT_SVC

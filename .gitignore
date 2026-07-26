@@ -1,0 +1,14 @@
+build/
+generated/
+*.o
+*.out
+.DS_Store
+
+# Python (tools/db-perf-test)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Logs
+*.log

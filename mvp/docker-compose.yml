@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  mt4-mysql:
+    image: mysql:8.0
+    container_name: mt4-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: changeme_root_password
+      MYSQL_DATABASE: MT4_DB
+      MYSQL_USER: mt4_user
+      MYSQL_PASSWORD: changeme_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mt4_data:/var/lib/mysql
+      - ./csv-data:/var/lib/mysql-files
+    networks:
+      - etl_network
+    restart: unless-stopped
+
+  questdb:
+    image: questdb/questdb:8.3.3
+    container_name: questdb
+    ports:
+      - "9000:9000"
+      - "9009:9009"
+      - "8812:8812"
+    volumes:
+      - questdb_data:/root/.questdb
+    networks:
+      - etl_network
+    restart: unless-stopped
+
+  etl-pipeline:
+    image: etl-pipeline:latest
+    container_name: etl-pipeline
+    environment:
+      - MT4_CONNECTION_STRING=Driver={MySQL ODBC 8.0 ANSI Driver};Server=mt4-mysql;Port=3306;Database=MT4_DB;Uid=mt4_user;Pwd=changeme_password;
+      - QUESTDB_HOST=questdb
+      - QUESTDB_PORT=9009
+      - BROKER_ID=demo_broker
+      - SOURCE_TYPE=MT4
+      - SOURCE_RELIABILITY=0.9
+      - ETL_SOURCE_ID=mt4_extractor
+      - TABLE_PREFIX=
+    depends_on:
+      - mt4-mysql
+      - questdb
+    networks:
+      - etl_network
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  mt4_data:
+    driver: local
+  questdb_data:
+    driver: local
+
+networks:
+  etl_network:
+    driver: bridge

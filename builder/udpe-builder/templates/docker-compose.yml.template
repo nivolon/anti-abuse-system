@@ -1,0 +1,125 @@
+version: '3.8'
+
+services:
+  {{ETL_NAME}}:
+    build: .
+    container_name: {{ETL_NAME}}-service
+    restart: unless-stopped
+    
+    # Environment variables
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - QUESTDB_HOST=${QUESTDB_HOST:-questdb}
+      - QUESTDB_PORT=${QUESTDB_PORT:-9009}
+      - MT4_CONNECTION_STRING=${MT4_CONNECTION_STRING}
+      
+    # Volume mounts for configuration and logs
+    volumes:
+      - ./config:/app/config:ro
+      - etl-logs:/app/logs
+      
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+          
+    # Health check
+    healthcheck:
+      test: ["CMD", "pgrep", "{{OUTPUT_NAME}}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+      
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        
+    # Network
+    networks:
+      - etl-network
+      
+    # Dependencies
+    depends_on:
+      questdb:
+        condition: service_healthy
+
+  # QuestDB for data storage
+  questdb:
+    image: questdb/questdb:7.3.10
+    container_name: questdb-service
+    restart: unless-stopped
+    
+    ports:
+      - "9000:9000"  # REST API
+      - "9009:9009"  # InfluxDB line protocol
+      - "8812:8812"  # PostgreSQL wire protocol
+      
+    volumes:
+      - questdb-data:/var/lib/questdb
+      
+    environment:
+      - QDB_CAIRO_COMMIT_LAG=1000
+      - QDB_PG_ENABLED=true
+      - QDB_HTTP_ENABLED=true
+      - QDB_LINE_TCP_ENABLED=true
+      
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+      
+    networks:
+      - etl-network
+      
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: Grafana for monitoring
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: grafana-service
+    restart: unless-stopped
+    
+    ports:
+      - "3000:3000"
+      
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_INSTALL_PLUGINS=questdb-questdb-datasource
+      
+    volumes:
+      - grafana-data:/var/lib/grafana
+      
+    networks:
+      - etl-network
+      
+    depends_on:
+      - questdb
+
+# Named volumes
+volumes:
+  questdb-data:
+    driver: local
+  etl-logs:
+    driver: local
+  grafana-data:
+    driver: local
+
+# Network
+networks:
+  etl-network:
+    driver: bridge

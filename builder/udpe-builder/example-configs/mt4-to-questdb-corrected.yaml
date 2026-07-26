@@ -1,0 +1,49 @@
+name: "mt4_questdb_pipeline"
+description: "Extract MT4 trades, normalize and load to QuestDB"
+version: "1.0.0"
+
+# All source_path values below are relative to the repository root.
+extractor:
+  name: "udpe-mt4-extractor"
+  component: "mt4_extractor"
+  source_type: "local"
+  source_path: "components/udpe-mt4-extractor"
+  config:
+    connection_string: "${MT4_CONNECTION_STRING}"
+    polling_interval_ms: 1000
+    trades_table: "MT4_TRADES"
+    monitor_only_new: true
+    last_processed_ticket: 0
+
+# udpe-normalize-transform is illustrative here (not included in this repo) to show
+# where a transform stage plugs into the pipeline between extractor and loader.
+transforms:
+  - name: "udpe-normalize-transform"
+    component: "normalize_transform"
+    source_type: "local"
+    source_path: "components/udpe-normalize-transform"
+    config:
+      data_source_name: "MT4"
+      broker_id: 12345
+      source_reliability: 0.95
+      base_currency: "USD"
+      apply_currency_conversion: true
+
+loader:
+  name: "udpe-questdb-loader"
+  component: "questdb_loader"
+  source_type: "local"
+  source_path: "components/udpe-questdb-loader"
+  config:
+    host: "${QUESTDB_HOST:-localhost}"
+    port: 9009
+    table: "trades_stream"
+    connection_timeout_ms: 5000
+    retry_attempts: 3
+
+output_name: "mt4_questdb_etl"
+cmake_options:
+  - "-DCMAKE_BUILD_TYPE=Release"
+  - "-DBUILD_TESTING=OFF"
+docker_enabled: true
+docker_base_image: "ubuntu:22.04"
